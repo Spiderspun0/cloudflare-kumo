@@ -17,6 +17,7 @@ import {
   TableSelectedRowDemo,
   TableFixedLayoutDemo,
   TableFullDemo,
+  TableTanStackSortableResizableDemo,
 } from "~/components/demos/TableDemo";
 
 {/* Demo */}
@@ -243,6 +244,178 @@ export default function Example() {
   >
     <TableFullDemo client:visible />
   </ComponentExample>
+
+  <Heading level={3}>TanStack Table — Sortable &amp; Resizable</Heading>
+  <p>
+    Combine <code class="rounded bg-kumo-control px-1 py-0.5 text-sm">@tanstack/react-table</code> with
+    Kumo's <code class="rounded bg-kumo-control px-1 py-0.5 text-sm">Table</code> for sortable columns
+    and draggable column resizing via <code class="rounded bg-kumo-control px-1 py-0.5 text-sm">Table.ResizeHandle</code>.
+    Click any column header to sort; drag the resize handle on the right edge to change column width.
+  </p>
+  <ComponentExample
+    code={`import { useState } from "react";
+import {
+  flexRender,
+  getCoreRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type SortingState,
+} from "@tanstack/react-table";
+import { Badge, LayerCard, Table } from "@cloudflare/kumo";
+
+const columns: ColumnDef<Worker>[] = [
+  { accessorKey: "name", header: "Worker", size: 200, minSize: 120 },
+  {
+    accessorKey: "requests",
+    header: "Requests",
+    size: 130,
+    minSize: 90,
+    cell: ({ getValue }) => (getValue() as number).toLocaleString(),
+  },
+  { accessorKey: "errors", header: "Errors", size: 100, minSize: 70 },
+  {
+    accessorKey: "cpuMs",
+    header: "CPU (ms)",
+    size: 110,
+    minSize: 80,
+    cell: ({ getValue }) => \`\${getValue() as number} ms\`,
+  },
+  {
+    accessorKey: "status",
+    header: "Status",
+    size: 110,
+    minSize: 80,
+    cell: ({ getValue }) => {
+      const status = getValue() as Worker["status"];
+      return <Badge variant={variantMap[status]}>{status}</Badge>;
+    },
+  },
+];
+
+export function DataTable() {
+  const [sorting, setSorting] = useState<SortingState>([]);
+
+  const table = useReactTable({
+    data: workerData,
+    columns,
+    state: { sorting },
+    onSortingChange: setSorting,
+    columnResizeMode: "onChange",
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+  });
+
+  return (
+    <Table layout="fixed">
+      <colgroup>
+        {table.getAllColumns().map((col) => (
+          <col
+            key={col.id}
+            style={{ width: col.getSize() }}
+            className={
+              col.getIsResizing() ? "border-r border-kumo-ring" : undefined
+            }
+          />
+        ))}
+        {/* Filler column — absorbs remaining space so fixed columns don't stretch */}
+        <col />
+      </colgroup>
+      <Table.Header>
+        {table.getHeaderGroups().map((headerGroup) => (
+          <Table.Row key={headerGroup.id}>
+            {headerGroup.headers.map((header) => {
+              const isSorted = header.column.getIsSorted();
+              const canSort = header.column.getCanSort();
+              return (
+                <Table.Head
+                  key={header.id}
+                  aria-label={
+                    canSort ? \`Sort by \${header.column.id}\` : undefined
+                  }
+                  className={
+                    canSort ? "cursor-pointer select-none" : undefined
+                  }
+                  onClick={
+                    canSort
+                      ? header.column.getToggleSortingHandler()
+                      : undefined
+                  }
+                >
+                  <div className="flex items-center gap-1">
+                    {header.isPlaceholder ? null : (
+                      <>
+                        {flexRender(
+                          header.column.columnDef.header,
+                          header.getContext(),
+                        )}
+                        {canSort && <Table.SortIcon direction={isSorted} />}
+                      </>
+                    )}
+                  </div>
+                  <Table.ResizeHandle
+                    onClick={(e) => {
+                      e.stopPropagation();
+                    }}
+                    onMouseDown={(e) => {
+                      header.getResizeHandler()(e);
+                    }}
+                    onTouchStart={(e) => {
+                      header.getResizeHandler()(e);
+                    }}
+                  />
+                </Table.Head>
+              );
+            })}
+            {/* Filler header cell matching the filler col */}
+            <Table.Head />
+          </Table.Row>
+        ))}
+      </Table.Header>
+      <Table.Body>
+        {table.getRowModel().rows.map((row) => (
+          <Table.Row key={row.id}>
+            {row.getVisibleCells().map((cell) => (
+              <Table.Cell key={cell.id}>
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </Table.Cell>
+            ))}
+            {/* Filler cell matching the filler col */}
+            <Table.Cell />
+          </Table.Row>
+        ))}
+      </Table.Body>
+    </Table>
+  );
+}
+
+type Worker = {
+  id: string;
+  name: string;
+  requests: number;
+  errors: number;
+  cpuMs: number;
+  status: "Active" | "Inactive" | "Degraded";
+};
+
+const workerData: Worker[] = [
+  { id: "1", name: "api-gateway", requests: 142_830, errors: 12, cpuMs: 4.2, status: "Active" },
+  { id: "2", name: "auth-service", requests: 98_210, errors: 0, cpuMs: 2.1, status: "Active" },
+  { id: "3", name: "image-resizer", requests: 34_560, errors: 87, cpuMs: 18.9, status: "Degraded" },
+  { id: "4", name: "cache-purger", requests: 6_120, errors: 0, cpuMs: 0.8, status: "Active" },
+  { id: "5", name: "log-drain", requests: 0, errors: 0, cpuMs: 0, status: "Inactive" },
+  { id: "6", name: "edge-router", requests: 215_400, errors: 3, cpuMs: 1.5, status: "Active" },
+];
+
+const variantMap: Record<Worker["status"], "secondary" | "destructive" | "success"> = {
+  Active: "success",
+  Degraded: "destructive",
+  Inactive: "secondary",
+};
+`}
+  >
+    <TableTanStackSortableResizableDemo client:visible />
+  </ComponentExample>
 </ComponentSection>
 
 {/* API Reference */}
@@ -291,70 +464,6 @@ Body cell. Renders `<td>`.
     Draggable handle for column resizing. Use with TanStack Table or
     custom resize logic.
   </p>
-</ComponentSection>
-
-{/* TanStack Table Integration */}
-
-<ComponentSection>
-  <Heading level={2}>TanStack Table Integration</Heading>
-  <p>
-    For advanced features like sorting, filtering, and resizable columns,
-    integrate with <a
-      href="https://tanstack.com/table"
-      class="text-kumo-link hover:underline"
-      target="_blank"
-      rel="noopener noreferrer">TanStack Table</a>. The Table component is designed to work seamlessly with TanStack's
-    headless API.
-  </p>
-  <CodeBlock
-    code={`import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { Table } from "@cloudflare/kumo";
-
-function DataTable({ data, columns }) {
-const table = useReactTable({
-data,
-columns,
-getCoreRowModel: getCoreRowModel(),
-columnResizeMode: "onChange",
-});
-
-return (
-
-<Table layout="fixed">
-  <colgroup>
-    {table.getAllColumns().map((column) => (
-      <col key={column.id} style={{ width: column.getSize() }} />
-    ))}
-  </colgroup>
-  <Table.Header>
-    {table.getHeaderGroups().map((headerGroup) => (
-      <Table.Row key={headerGroup.id}>
-        {headerGroup.headers.map((header) => (
-          <Table.Head key={header.id}>
-            {flexRender(header.column.columnDef.header, header.getContext())}
-            <Table.ResizeHandle
-              onMouseDown={header.getResizeHandler()}
-              onTouchStart={header.getResizeHandler()}
-            />
-          </Table.Head>
-        ))}
-      </Table.Row>
-    ))}
-  </Table.Header>
-  <Table.Body>
-    {table.getRowModel().rows.map((row) => (
-      <Table.Row key={row.id}>
-        {row.getVisibleCells().map((cell) => (
-          <Table.Cell key={cell.id}>
-            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-          </Table.Cell>
-        ))}
-      </Table.Row>
-    ))}
-  </Table.Body>
-</Table>
-); }`} lang="tsx" />
-
 </ComponentSection>
 
 {/* Accessibility */}

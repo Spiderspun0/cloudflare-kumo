@@ -1,4 +1,5 @@
-import { forwardRef } from "react";
+import { forwardRef, useRef } from "react";
+import { ArrowUpIcon } from "@phosphor-icons/react";
 import { cn } from "../../utils";
 import { Checkbox } from "../checkbox";
 
@@ -34,6 +35,60 @@ export const KUMO_TABLE_DEFAULT_VARIANTS = {
 
 export type KumoTableRowVariant = keyof typeof KUMO_TABLE_VARIANTS.variant;
 export type KumoTableLayout = keyof typeof KUMO_TABLE_VARIANTS.layout;
+
+/**
+ * Sort direction for `Table.SortIcon`.
+ *
+ * Matches TanStack Table's `column.getIsSorted()` return type exactly:
+ * `false` when unsorted, `"asc"` or `"desc"` when sorted.
+ */
+export type KumoTableSortDirection = false | "asc" | "desc";
+
+/**
+ * Sort direction icon for use inside `Table.Head`.
+ *
+ * Accepts the same type as TanStack Table's `column.getIsSorted()` —
+ * pass the value directly without any conversion.
+ *
+ * @example
+ * ```tsx
+ * // With TanStack Table
+ * const isSorted = header.column.getIsSorted(); // false | "asc" | "desc"
+ * <Table.SortIcon direction={isSorted} />
+ *
+ * // Standalone
+ * <Table.SortIcon direction="asc" />
+ * ```
+ */
+const TableSortIcon = ({
+  direction,
+  className,
+}: {
+  /**
+   * - `"asc"` — ascending arrow (`↑`)
+   * - `"desc"` — descending arrow (`↓`)
+   * - `false` — renders nothing; column is sortable but not currently sorted
+   */
+  direction: KumoTableSortDirection;
+  className?: string;
+}) => {
+  if (!direction) return null;
+
+  return (
+    <span
+      className={cn(
+        "inline-flex text-kumo-default",
+        "transition-transform duration-200",
+        direction === "desc" && "rotate-180",
+        className,
+      )}
+    >
+      <ArrowUpIcon size={12} weight="bold" />
+    </span>
+  );
+};
+
+TableSortIcon.displayName = "Table.SortIcon";
 
 /**
  * Table root — applies layout, borders, padding, and header styles.
@@ -157,6 +212,7 @@ const TableResizeHandle = forwardRef<
         "cursor-col-resize touch-none select-none", // Prevent selection and touch events
         "absolute top-0 right-0", // Position the handle
         "m-0 bg-kumo-base p-0", // Override the stratus button styles
+        props.className,
       )}
     >
       <span className="h-5 w-[2px] rounded bg-kumo-ring" />
@@ -253,7 +309,7 @@ TableCheckHead.displayName = "Table.CheckHead";
  * Table — semantic HTML table with styled rows, cells, and selection support.
  *
  * Compound component: `Table` (Root), `.Header`, `.Head`, `.Body`, `.Row`,
- * `.Cell`, `.Footer`, `.CheckCell`, `.CheckHead`, `.ResizeHandle`.
+ * `.Cell`, `.Footer`, `.CheckCell`, `.CheckHead`, `.ResizeHandle`, `.SortIcon`.
  *
  * @example
  * ```tsx
@@ -285,4 +341,5 @@ export const Table = Object.assign(TableRoot, {
   CheckHead: TableCheckHead,
   Footer: TableFooter,
   ResizeHandle: TableResizeHandle,
+  SortIcon: TableSortIcon,
 });
