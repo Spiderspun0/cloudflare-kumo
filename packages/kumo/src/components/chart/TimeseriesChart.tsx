@@ -87,6 +87,26 @@ export interface TimeseriesChartProps {
    * @see https://echarts.apache.org/handbook/en/best-practices/aria/
    */
   ariaDescription?: string;
+  /**
+   * Extra CSS text appended to the tooltip's inline `style` attribute.
+   * Useful for constraining tooltip size or adding scroll behavior when
+   * there are many series.
+   *
+   * @example
+   * ```tsx
+   * tooltipCss="max-height:200px;overflow-y:auto;"
+   * ```
+   */
+  tooltipCss?: string;
+  /**
+   * When `true`, the tooltip stays visible when the user moves their cursor
+   * into it, allowing interaction with scrollable or selectable content.
+   * Pair with `tooltipCss` to create scrollable tooltips for charts with
+   * many series.
+   *
+   * @default false
+   */
+  tooltipEnterable?: boolean;
 }
 
 /**
@@ -138,8 +158,19 @@ export function TimeseriesChart({
   gradient,
   loading,
   ariaDescription,
+  tooltipCss,
+  tooltipEnterable,
 }: TimeseriesChartProps) {
   const chartRef = useRef<echarts.ECharts | null>(null);
+  // Tracks which series the user is hovering over so the tooltip
+  // formatter can dim the rows of non-hovered series, matching the
+  // emphasis dimming on the chart.
+  const hoveredSeriesRef = useRef<string | null>(null);
+  // Stable ref to the tooltip value formatter so the dangerousHtmlFormatter
+  // closure (captured by useMemo) always calls the latest function without
+  // needing to be a useMemo dependency.
+  const tooltipValueFormatRef = useRef(tooltipValueFormat ?? yAxisTickLabelFormat);
+  tooltipValueFormatRef.current = tooltipValueFormat ?? yAxisTickLabelFormat;
   const incompleteBefore = incomplete?.before;
   const incompleteAfter = incomplete?.after;
 
@@ -237,6 +268,13 @@ export function TimeseriesChart({
         trigger: "axis" as const,
         appendTo: "body",
         axisPointer: { type: "shadow" as const },
+        ...(tooltipCss && { extraCssText: tooltipCss }),
+        ...(tooltipEnterable && {
+          enterable: true,
+          // Position the tooltip close to the cursor so the user can
+          // easily move into it (e.g. to scroll overflow content).
+          position: (point: number[]) => [point[0] + 10, point[1] - 10],
+        }),
         dangerousHtmlFormatter: (params) => {
           const items = Array.isArray(params) ? params : [params];
 
@@ -262,17 +300,23 @@ export function TimeseriesChart({
               ? `<div style="font-weight:600;margin-bottom:4px;">${echarts.format.encodeHTML(formatTimestamp(ts))}</div>`
               : "";
 
+          const hovered = hoveredSeriesRef.current;
+          const formatFn = tooltipValueFormatRef.current;
+
           const rows = filteredParams
             .map((param: any) => {
               const value = param?.value?.[1];
-              const formatFn = tooltipValueFormat ?? yAxisTickLabelFormat;
               const formattedValue = formatFn
                 ? echarts.format.encodeHTML(String(formatFn(value)))
                 : echarts.format.encodeHTML(String(value));
 
-              return `${param.marker} ${echarts.format.encodeHTML(param.seriesName)}: <strong>${formattedValue}</strong>`;
+              const isDimmed =
+                hovered != null && param.seriesName !== hovered;
+              const style = isDimmed ? ' style="opacity:0.5"' : "";
+
+              return `<div${style}>${param.marker} ${echarts.format.encodeHTML(param.seriesName)}: <strong>${formattedValue}</strong></div>`;
             })
-            .join("<br/>");
+            .join("");
 
           return `${header}${rows}`;
         },
@@ -327,28 +371,42 @@ export function TimeseriesChart({
     xAxisTickCount,
     xAxisTickFormat,
     yAxisTickFormat,
-    yAxisTickLabelFormat,
     yAxisName,
     yAxisTickCount,
-    tooltipValueFormat,
     incompleteBefore,
     incompleteAfter,
     type,
     gradient,
     echarts,
     ariaDescription,
+    tooltipCss,
+    tooltipEnterable,
   ]);
 
   const events = useMemo<Partial<ChartEvents>>(() => {
-    if (!onTimeRangeChange) return {};
+    const handlers: Partial<ChartEvents> = {};
 
-    return {
-      brushend: (params) => {
+    if (onTimeRangeChange) {
+      handlers.brushend = (params) => {
         const range = params.areas[0].coordRange;
         onTimeRangeChange(range[0], range[1]);
         chartRef.current?.dispatchAction({ type: "brush", areas: [] });
-      },
+      };
+    }
+
+    // Track which series is hovered so the tooltip formatter can dim
+    // non-hovered rows, matching the emphasis dimming on the chart.
+    handlers.mouseover = (params) => {
+      hoveredSeriesRef.current = params.seriesName ?? null;
     };
+    handlers.mouseout = () => {
+      hoveredSeriesRef.current = null;
+    };
+    handlers.globalout = () => {
+      hoveredSeriesRef.current = null;
+    };
+
+    return handlers;
   }, [onTimeRangeChange]);
 
   // Activate the lineX brush cursor when a time-range callback is provided,
