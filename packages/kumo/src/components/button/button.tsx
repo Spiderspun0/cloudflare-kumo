@@ -49,12 +49,12 @@ export const KUMO_BUTTON_VARIANTS = {
   variant: {
     primary: {
       classes:
-        "bg-kumo-brand !text-white hover:bg-kumo-brand-hover disabled:bg-kumo-brand/50",
+        "bg-kumo-brand !text-white hover:bg-kumo-brand-hover disabled:bg-kumo-brand/50 aria-disabled:bg-kumo-brand/50",
       description: "High-emphasis button for primary actions",
     },
     secondary: {
       classes:
-        "bg-kumo-base !text-kumo-default ring not-disabled:hover:bg-kumo-tint disabled:bg-kumo-base/50 disabled:!text-kumo-default/70 ring-kumo-hairline data-[state=open]:bg-kumo-base",
+        "bg-kumo-base !text-kumo-default ring not-disabled:not-aria-disabled:hover:bg-kumo-tint disabled:bg-kumo-base/50 disabled:!text-kumo-default/70 aria-disabled:bg-kumo-base/50 aria-disabled:!text-kumo-default/70 ring-kumo-hairline data-[state=open]:bg-kumo-base",
       description: "Default button style for most actions",
     },
     ghost: {
@@ -67,7 +67,7 @@ export const KUMO_BUTTON_VARIANTS = {
     },
     "secondary-destructive": {
       classes:
-        "bg-kumo-base !text-kumo-danger ring not-disabled:hover:bg-kumo-base disabled:bg-kumo-base/50 disabled:!text-kumo-danger/70 ring-kumo-hairline data-[state=open]:bg-kumo-base",
+        "bg-kumo-base !text-kumo-danger ring not-disabled:not-aria-disabled:hover:bg-kumo-base disabled:bg-kumo-base/50 disabled:!text-kumo-danger/70 aria-disabled:bg-kumo-base/50 aria-disabled:!text-kumo-danger/70 ring-kumo-hairline data-[state=open]:bg-kumo-base",
       description:
         "Secondary button with destructive text for less prominent dangerous actions",
     },
@@ -133,8 +133,9 @@ export function buttonVariants({
     "border-0 shadow-xs",
     "focus:outline-none focus:ring-kumo-focus/50 focus-visible:ring-2 focus-visible:ring-kumo-brand",
     "cursor-pointer",
-    // Disabled state
+    // Disabled state — applies to native :disabled (Button) and aria-disabled (LinkButton)
     "disabled:cursor-not-allowed disabled:text-kumo-subtle",
+    "aria-disabled:cursor-not-allowed aria-disabled:text-kumo-subtle aria-disabled:pointer-events-none",
     // Apply variant, size, shape styles from KUMO_BUTTON_VARIANTS
     resolveVariant(
       KUMO_BUTTON_VARIANTS.variant,
@@ -230,6 +231,16 @@ export type LinkButtonProps = React.AnchorHTMLAttributes<HTMLAnchorElement> &
     /** When `true`, opens in a new tab with `rel="noopener noreferrer"`. */
     external?: boolean;
     linksExternal?: boolean;
+    /**
+     * When `true`, the link is visually and functionally disabled.
+     * Renders the anchor with `aria-disabled="true"`, prevents navigation
+     * and consumer `onClick`/`onKeyDown` activation, and applies the
+     * same disabled styling as `Button`. The element remains focusable
+     * so assistive technology can announce the disabled state.
+     *
+     * @default false
+     */
+    disabled?: boolean;
   };
 
 /**
@@ -327,12 +338,15 @@ export const LinkButton = React.forwardRef<HTMLAnchorElement, LinkButtonProps>(
     {
       children,
       className,
+      disabled = false,
       external,
       href,
       shape = "base",
       size = "base",
       variant = "ghost",
       icon: IconComponent,
+      onClick,
+      onKeyDown,
       // linksExternal = false,
       ...props
     },
@@ -342,6 +356,23 @@ export const LinkButton = React.forwardRef<HTMLAnchorElement, LinkButtonProps>(
     const externalProps = external
       ? { target: "_blank", rel: "noopener noreferrer" }
       : {};
+
+    const handleClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+      if (disabled) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      onClick?.(event);
+    };
+
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLAnchorElement>) => {
+      if (disabled && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        return;
+      }
+      onKeyDown?.(event);
+    };
 
     return (
       <LinkComponent
@@ -355,6 +386,10 @@ export const LinkButton = React.forwardRef<HTMLAnchorElement, LinkButtonProps>(
         to={typeof href === "string" ? href : undefined}
         {...externalProps}
         {...props}
+        aria-disabled={disabled || undefined}
+        data-disabled={disabled || undefined}
+        onClick={handleClick}
+        onKeyDown={handleKeyDown}
       >
         {renderIconNode(IconComponent)}
         {children}

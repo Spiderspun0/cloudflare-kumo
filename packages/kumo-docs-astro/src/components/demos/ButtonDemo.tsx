@@ -141,3 +141,12 @@ export function ButtonLinkAsButtonDemo() {
     </div>
   );
 }
+
+/** Demonstrates LinkButton in a disabled state. Navigation is prevented and aria-disabled is set. */
+export function LinkButtonDisabledDemo() {
+  return (
+    <LinkButton href="/components/link" variant="secondary" disabled>
+      Disabled Link
+    </LinkButton>
+  );
+}

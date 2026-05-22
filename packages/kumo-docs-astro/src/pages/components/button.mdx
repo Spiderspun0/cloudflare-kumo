@@ -24,6 +24,7 @@ import {
   ButtonDisabledDemo,
   ButtonTitleDemo,
   ButtonLinkAsButtonDemo,
+  LinkButtonDisabledDemo,
 } from "~/components/demos/ButtonDemo";
 
 {/* Demo */}
@@ -231,6 +232,22 @@ export default function Example() {
   vrTitle="Link as Button"
 >
   <ButtonLinkAsButtonDemo client:visible />
+</ComponentExample>
+
+### Disabled Link
+
+<p>
+  When a navigation action is currently unavailable, set <code>disabled</code> on
+  the <code>LinkButton</code>. The element renders as <code>{`<a aria-disabled="true">`}</code>,
+  remains in the tab order so assistive technology can announce its state, and
+  prevents both click and keyboard activation.
+</p>
+<ComponentExample
+  demo="LinkButtonDisabledDemo"
+  vrSection="link-button-disabled"
+  vrTitle="Disabled Link"
+>
+  <LinkButtonDisabledDemo client:visible />
 </ComponentExample>
 </ComponentSection>
 
