@@ -1,6 +1,6 @@
 import React from "react";
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { Plus } from "@phosphor-icons/react";
 import { Button, RefreshButton, LinkButton } from "./button";
 
@@ -153,5 +153,105 @@ describe("LinkButton", () => {
       </LinkButton>,
     );
     expect(ref.current).toBe(screen.getByRole("link"));
+  });
+
+  it("disabled sets aria-disabled and data-disabled on the <a>", () => {
+    render(
+      <LinkButton href="/home" disabled>
+        Home
+      </LinkButton>,
+    );
+    const link = screen.getByRole("link");
+    expect(link.getAttribute("aria-disabled")).toBe("true");
+    expect(link.getAttribute("data-disabled")).toBe("true");
+  });
+
+  it("disabled prevents the consumer's onClick from firing", () => {
+    const onClick = vi.fn();
+    render(
+      <LinkButton href="/home" disabled onClick={onClick}>
+        Home
+      </LinkButton>,
+    );
+    fireEvent.click(screen.getByRole("link"));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("disabled calls preventDefault on click so navigation is blocked", () => {
+    render(
+      <LinkButton href="/home" disabled>
+        Home
+      </LinkButton>,
+    );
+    const link = screen.getByRole("link");
+    // Use the canCancel option so we observe defaultPrevented after dispatch.
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    link.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("disabled calls preventDefault when Enter is pressed", () => {
+    const onKeyDown = vi.fn();
+    render(
+      <LinkButton href="/home" disabled onKeyDown={onKeyDown}>
+        Home
+      </LinkButton>,
+    );
+    const link = screen.getByRole("link");
+    const event = new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      cancelable: true,
+    });
+    link.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(onKeyDown).not.toHaveBeenCalled();
+  });
+
+  it("disabled calls preventDefault when Space is pressed", () => {
+    const onKeyDown = vi.fn();
+    render(
+      <LinkButton href="/home" disabled onKeyDown={onKeyDown}>
+        Home
+      </LinkButton>,
+    );
+    const link = screen.getByRole("link");
+    const event = new KeyboardEvent("keydown", {
+      key: " ",
+      bubbles: true,
+      cancelable: true,
+    });
+    link.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(onKeyDown).not.toHaveBeenCalled();
+  });
+
+  it("disabled does not block other keys (Tab remains usable)", () => {
+    const onKeyDown = vi.fn();
+    render(
+      <LinkButton href="/home" disabled onKeyDown={onKeyDown}>
+        Home
+      </LinkButton>,
+    );
+    const link = screen.getByRole("link");
+    const event = new KeyboardEvent("keydown", {
+      key: "Tab",
+      bubbles: true,
+      cancelable: true,
+    });
+    link.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+  });
+
+  it("non-disabled LinkButton still invokes onClick (regression)", () => {
+    const onClick = vi.fn();
+    render(
+      <LinkButton href="/home" onClick={onClick}>
+        Home
+      </LinkButton>,
+    );
+    fireEvent.click(screen.getByRole("link"));
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
